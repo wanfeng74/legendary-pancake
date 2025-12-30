@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025→2026 跨年钟表 | 真实时间+华文行楷红字+无框无遮挡+数字正向</title>
+    <style>
+        body {
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: #1a1a2e;
+            overflow: hidden;
+            font-family: "微软雅黑", sans-serif;
+        }
+        #clockCanvas {
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 50px rgba(0, 255, 255, 0.5);
+            image-rendering: optimizeQuality;
+        }
+        .year-label {
+            position: absolute;
+            color: #ffffff;
+            text-align: center;
+            width: 100%;
+            top: 20px;
+            font-size: 36px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ffff;
+            transition: all 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="year-label" id="yearLabel">2025</div>
+    <canvas id="clockCanvas" width="400" height="400"></canvas>
+
+    <script>
+        const canvas = document.getElementById('clockCanvas');
+        const ctx = canvas.getContext('2d');
+        const yearLabel = document.getElementById('yearLabel');
+        const clockRadius = canvas.width / 2;
+
+        // 星期/月份中文映射
+        const weekArr = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+        const monthArr = ['01月','02月','03月','04月','05月','06月','07月','08月','09月','10月','11月','12月'];
+        let isTransitioning = false;
+        // ✅ 自动获取【设备本地真实时间】，走时精准无偏差
+        let currentTime = new Date();
+
+        // ========== 全局高清渲染配置【核心解决模糊】 ==========
+        ctx.translate(clockRadius, clockRadius);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.miterLimit = 2;
+        ctx.fontSmoothingEnabled = true;
+        ctx.imageSmoothingEnabled = true;
+
+        // 绘制表盘+刻度+【水平正向】数字 + 【无框华文行楷红字】完美嵌入无遮挡日历
+        function drawClockFace() {
+            ctx.save();
+            ctx.rotate(-Math.PI / 2);
+
+            // 外圆边框
+            ctx.beginPath();
+            ctx.arc(0, 0, clockRadius - 10, 0, Math.PI * 2);
+            ctx.strokeStyle = '#1a1a2e';
+            ctx.lineWidth = 8;
+            ctx.stroke();
+
+            // 小时刻度（粗）
+            for (let i = 0; i < 12; i++) {
+                const angle = (i * Math.PI) / 6;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(angle) * (clockRadius - 25), Math.sin(angle) * (clockRadius - 25));
+                ctx.lineTo(Math.cos(angle) * (clockRadius - 10), Math.sin(angle) * (clockRadius - 10));
+                ctx.strokeStyle = '#1a1a2e';
+                ctx.lineWidth = 6;
+                ctx.stroke();
+            }
+
+            // 分钟刻度（细，跳过小时刻度）
+            for (let i = 0; i < 60; i++) {
+                if (i % 5 !== 0) {
+                    const angle = (i * Math.PI) / 30;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(angle) * (clockRadius - 20), Math.sin(angle) * (clockRadius - 20));
+                    ctx.lineTo(Math.cos(angle) * (clockRadius - 10), Math.sin(angle) * (clockRadius - 10));
+                    ctx.strokeStyle = '#4a4a6a';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+
+            // ========== 表盘1-12 数字 全部水平正向 超清显示 ✅ ==========
+            ctx.font = 'bold 22px 微软雅黑';
+            ctx.fillStyle = '#1a1a2e';
+            for (let i = 1; i <= 12; i++) {
+                const angle = (i * Math.PI) / 6;
+                const x = Math.cos(angle) * (clockRadius - 45);
+                const y = Math.sin(angle) * (clockRadius - 45);
+                ctx.fillText(i, x, y);
+            }
+
+            // ========== ✅核心修改：无日历框 + 纯华文行楷 + 超清红色艺术字 + 无遮挡 ==========
+            const y = currentTime.getFullYear();
+            const m = monthArr[currentTime.getMonth()];
+            const d = currentTime.getDate() <10 ? '0'+currentTime.getDate() : currentTime.getDate();
+            const w = weekArr[currentTime.getDay()];
+            const calendarText = `${y}年${m}${d}日 ${w}`;
+            // 优先华文行楷（书法艺术体），字体加粗+适中字号，飘逸清晰不拥挤
+            ctx.font = 'bold 15px 华文行楷, 微软雅黑, 黑体';
+            // 红底描边+填充 双重强化 文字超清锐利 无模糊，无任何背景框遮挡
+            ctx.fillStyle = '#e60000'; // 喜庆正红
+            ctx.strokeStyle = '#b30000'; // 深红描边强化轮廓
+            ctx.lineWidth = 0.5;
+            ctx.strokeText(calendarText, 0, 102);
+            ctx.fillText(calendarText, 0, 102);
+        }
+
+        // 绘制时针、分针、秒针（平滑转动+层级分明+红色秒针和日历红字呼应）
+        function drawHands(hours, minutes, seconds) {
+            ctx.save();
+            ctx.rotate(-Math.PI / 2);
+
+            // 时针 - 最粗 深色
+            const hourAngle = ((hours % 12) + minutes / 60) * Math.PI / 6;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(hourAngle) * (clockRadius - 80), Math.sin(hourAngle) * (clockRadius - 80));
+            ctx.strokeStyle = '#1a1a2e';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // 分针 - 中等粗细 深色
+            const minuteAngle = (minutes + seconds / 60) * Math.PI / 30;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(minuteAngle) * (clockRadius - 40), Math.sin(minuteAngle) * (clockRadius - 40));
+            ctx.strokeStyle = '#1a1a2e';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // 秒针 - 最细 红色高亮 与日历红字完美呼应
+            const secondAngle = seconds * Math.PI / 30;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(secondAngle) * (clockRadius - 30), Math.sin(secondAngle) * (clockRadius - 30));
+            ctx.strokeStyle = '#e60000';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // 指针中心圆点（红色点睛，和日历/秒针同色系）
+            ctx.beginPath();
+            ctx.arc(0, 0, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#e60000';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 跨年年份切换动画（淡隐淡显+光晕变色 氛围感拉满）
+        function triggerYearTransition() {
+            isTransitioning = true;
+            let opacity = 1;
+            const transitionInterval = setInterval(() => {
+                opacity -= 0.05;
+                yearLabel.style.opacity = opacity;
+                if (opacity <= 0) {
+                    yearLabel.textContent = "2026";
+                    yearLabel.style.textShadow = "0 0 20px #e60000";
+                    opacity = 0;
+                    clearInterval(transitionInterval);
+                    // 新年份淡入
+                    let fadeInInterval = setInterval(() => {
+                        opacity += 0.05;
+                        yearLabel.style.opacity = opacity;
+                        if (opacity >= 1) {
+                            clearInterval(fadeInInterval);
+                            isTransitioning = false;
+                        }
+                    }, 20);
+                }
+            }, 20);
+        }
+
+        // 动画主循环 - 每秒获取真实时间+重绘 精准无偏差
+        function animate() {
+            // ✅ 每帧重新获取【设备最新真实时间】，走时绝对精准
+            currentTime = new Date();
+            ctx.clearRect(-clockRadius, -clockRadius, canvas.width, canvas.height);
+            
+            const hours = currentTime.getHours();
+            const minutes = currentTime.getMinutes();
+            const seconds = currentTime.getSeconds();
+
+            drawClockFace();
+            drawHands(hours, minutes, seconds);
+
+            // ✅ 智能精准跨年判断：2026年1月1日 00:00:00 准时触发
+            const isNewYear = currentTime.getFullYear() === 2026 
+                            && currentTime.getMonth() === 0 
+                            && currentTime.getDate() === 1 
+                            && hours === 0 && minutes === 0 && seconds === 0;
+            if (isNewYear && !isTransitioning) {
+                triggerYearTransition();
+            }
+
+            setTimeout(() => {
+                requestAnimationFrame(animate);
+            }, 1000);
+        }
+
+        // 启动钟表
+        animate();
+    </script>
+</body>
+</html>
